@@ -1,7 +1,7 @@
-import { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';
 import sanitizeHtml from 'sanitize-html';
 import { ExtractError, type Article } from './article';
+import { parseHtml } from './dom';
 
 /**
  * Resolve an untrusted URL (remote JSON, meta tags, link elements) against a
@@ -111,12 +111,10 @@ function cleanBodyHtml(html: string, baseUrl: string): string {
  * inline at the top and again as the post cover — under different asset URLs,
  * so URL comparison can't catch the duplicate; position is the only signal.
  */
-function bodyLeadsWithImage(window: JSDOM['window']): boolean {
-	const { document, NodeFilter } = window;
-	const walker = document.createTreeWalker(
-		document.body,
-		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT
-	);
+function bodyLeadsWithImage(document: Document): boolean {
+	const SHOW_ELEMENT = 1;
+	const SHOW_TEXT = 4;
+	const walker = document.createTreeWalker(document.body, SHOW_ELEMENT | SHOW_TEXT);
 	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 		if (node.nodeName === 'IMG') return true;
 		if (node.nodeType === node.TEXT_NODE && node.textContent?.trim()) return false;
@@ -151,26 +149,28 @@ function faviconFor(origin: string): string {
 function finishArticle(
 	partial: Omit<Article, 'wordCount' | 'heroImage'> & { heroImage?: string }
 ): Article {
-	const window = new JSDOM(`<body>${partial.bodyHtml}</body>`).window;
-	const body = window.document.body;
+	const document = parseHtml(`<body>${partial.bodyHtml}</body>`);
+	const body = document.body;
 
 	let root: Element = body;
 	while (root.children.length === 1 && root.children[0].tagName === 'DIV') {
 		const inner = root.children[0];
-		const siblings = [...root.childNodes];
-		const at = siblings.indexOf(inner);
-		inner.prepend(...siblings.slice(0, at));
-		inner.append(...siblings.slice(at + 1));
+		const start = inner.firstChild;
+		while (root.firstChild !== inner) inner.insertBefore(root.firstChild!, start);
+		while (inner.nextSibling) inner.appendChild(inner.nextSibling);
 		root = inner;
 	}
 
 	for (const table of body.querySelectorAll('table')) {
 		if (table.parentElement?.closest('table')) continue;
-		const wrapper = window.document.createElement('div');
+		const wrapper = document.createElement('div');
 		wrapper.className = 'table-scroll';
-		wrapper.style.setProperty('--rows', String(table.rows.length));
+		const rows = [...table.querySelectorAll('tr')].filter(
+			(row) => row.closest('table') === table
+		);
+		wrapper.style.setProperty('--rows', String(rows.length));
 		table.replaceWith(wrapper);
-		wrapper.append(table);
+		wrapper.appendChild(table);
 	}
 
 	const imageKeys = new Set<string>();
@@ -182,7 +182,7 @@ function finishArticle(
 	const hero =
 		partial.heroImage &&
 		!imageKeys.has(imageKey(partial.heroImage)) &&
-		!bodyLeadsWithImage(window)
+		!bodyLeadsWithImage(document)
 			? partial.heroImage
 			: undefined;
 
@@ -242,8 +242,7 @@ const MONTH_YEAR =
 	/^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}$/;
 
 function parsePaulGraham(html: string, url: URL): Article {
-	const dom = new JSDOM(html);
-	const doc = dom.window.document;
+	const doc = parseHtml(html);
 
 	// Essay text lives in the largest <font> block, paragraphs split by <br><br>.
 	let essay: HTMLElement | null = null;
@@ -297,8 +296,7 @@ function findIcon(doc: Document, base: URL): string {
 }
 
 function parseGeneric(html: string, url: URL): Article {
-	const dom = new JSDOM(html, { url: url.toString() });
-	const doc = dom.window.document;
+	const doc = parseHtml(html, url.toString());
 
 	const canonical =
 		safeUrl(doc.querySelector('link[rel="canonical"]')?.getAttribute('href'), url.toString()) ??
