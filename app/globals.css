@@ -572,6 +572,25 @@ body {
 	width: 100%;
 }
 
+/* The wrapper takes over the table's margin (1.5em at its font size). */
+.article-body .table-scroll {
+	margin: 1.21875rem 0;
+}
+
+.article-body .table-scroll > table {
+	margin: 0;
+}
+
+/* Laying out a huge table takes seconds, so offscreen ones wait. The row
+   count keeps the scrollbar close to its final size until they render. */
+@media screen {
+	.article-body .table-scroll {
+		overflow-x: auto;
+		content-visibility: auto;
+		contain-intrinsic-size: auto calc(var(--rows) * 2.3rem);
+	}
+}
+
 .article-body th,
 .article-body td {
 	border: 1px solid var(--rule);
@@ -648,13 +667,12 @@ body {
 @media screen and (min-width: 64rem) {
 	.article-body > figure,
 	.article-body > pre,
-	.article-body > table,
+	.article-body > .table-scroll,
 	.article-body > iframe,
 	.article-body > video {
 		margin-inline: -8rem;
 	}
 
-	.article-body > table,
 	.article-body > iframe,
 	.article-body > video {
 		width: calc(100% + 16rem);
@@ -699,8 +717,8 @@ body {
 .print-sheet > thead,
 .print-sheet > tbody,
 .print-sheet > tfoot,
-.print-sheet tr,
-.print-sheet td {
+.print-sheet > * > tr,
+.print-sheet > * > tr > td {
 	display: contents;
 }
 
@@ -759,11 +777,11 @@ body {
 		display: table-row-group;
 	}
 
-	.print-sheet tr {
+	.print-sheet > * > tr {
 		display: table-row;
 	}
 
-	.print-sheet td {
+	.print-sheet > * > tr > td {
 		display: table-cell;
 	}
 

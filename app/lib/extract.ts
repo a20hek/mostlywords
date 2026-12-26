@@ -264,8 +264,8 @@ function faviconFor(origin: string): string {
 }
 
 /** One parse serves all the finishing passes: peeling single-div wrappers
- * (Readability nests them) so house paragraph styles apply, hero-image
- * dedup, and word counting. */
+ * (Readability nests them) so house paragraph styles apply, wrapping tables
+ * so they can scroll sideways, hero-image dedup, and word counting. */
 function finishArticle(
 	partial: Omit<Article, 'wordCount' | 'heroImage'> & { heroImage?: string }
 ): Article {
@@ -274,6 +274,15 @@ function finishArticle(
 
 	while (body.children.length === 1 && body.children[0].tagName === 'DIV') {
 		body.children[0].replaceWith(...body.children[0].childNodes);
+	}
+
+	for (const table of body.querySelectorAll('table')) {
+		if (table.parentElement?.closest('table')) continue;
+		const wrapper = window.document.createElement('div');
+		wrapper.className = 'table-scroll';
+		wrapper.style.setProperty('--rows', String(table.rows.length));
+		table.replaceWith(wrapper);
+		wrapper.append(table);
 	}
 
 	const imageKeys = new Set<string>();
