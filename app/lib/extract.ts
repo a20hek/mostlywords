@@ -51,6 +51,16 @@ function assertPublicHost(url: URL): void {
 	}
 }
 
+// Not AbortSignal.any() with AbortSignal.timeout(): on older Node 22 the pair
+// can be garbage collected mid-fetch, and then the timeout never fires.
+function withTimeout(abort: AbortSignal): AbortSignal {
+	const controller = new AbortController();
+	const stop = () => controller.abort();
+	abort.addEventListener('abort', stop, { once: true });
+	setTimeout(stop, FETCH_TIMEOUT_MS).unref();
+	return controller.signal;
+}
+
 const MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -59,7 +69,10 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * hop *before* it is requested — automatic following would let a public URL
  * redirect us into a private address.
  */
-async function fetchRaw(url: URL): Promise<{ response: Response; finalUrl: URL }> {
+async function fetchRaw(
+	url: URL,
+	abort: AbortSignal
+): Promise<{ response: Response; finalUrl: URL }> {
 	let current = url;
 
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -67,7 +80,7 @@ async function fetchRaw(url: URL): Promise<{ response: Response; finalUrl: URL }
 		try {
 			response = await fetch(current, {
 				headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8' },
-				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+				signal: withTimeout(abort),
 				cache: 'no-store',
 				redirect: 'manual',
 			});
@@ -325,7 +338,7 @@ type SubstackPost = {
 	publishedBylines?: SubstackByline[];
 };
 
-async function trySubstack(url: URL): Promise<Article | null> {
+async function trySubstack(url: URL, abort: AbortSignal): Promise<Article | null> {
 	const slug = url.pathname.match(/^\/p\/([^/]+)\/?$/)?.[1];
 	if (!slug) return null;
 
@@ -335,7 +348,7 @@ async function trySubstack(url: URL): Promise<Article | null> {
 		// response is not it, and following one blindly would skip the SSRF guard.
 		const response = await fetch(`${url.origin}/api/v1/posts/${slug}`, {
 			headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			signal: withTimeout(abort),
 			cache: 'no-store',
 			redirect: 'error',
 		});
@@ -370,6 +383,12 @@ async function trySubstack(url: URL): Promise<Article | null> {
 		heroImage: safeUrl(post.cover_image, url.origin),
 		bodyHtml: cleanBodyHtml(post.body_html, url.origin),
 	});
+}
+
+// A wrong "yes" silently costs the cleaner API copy, so any mention of Substack
+// (its pages always load assets from substackcdn.com) or a cut-short page is a "no".
+function isClearlyNotSubstack(html: string): boolean {
+	return html.includes('</html>') && !html.includes('substack');
 }
 
 const MONTH_YEAR =
@@ -501,15 +520,26 @@ export async function extractArticle(rawUrl: string): Promise<Article> {
 	// Probe it in parallel with the page fetch so a miss costs no extra round
 	// trip; the page fetch's outcome only matters when the probe misses, so its
 	// rejection is deferred (and swallowed on a hit) rather than surfaced here.
-	const substackPromise = trySubstack(url);
-	const pagePromise = fetchRaw(url).then(async ({ response, finalUrl }) => ({
+	const substackAbort = new AbortController();
+	const pageAbort = new AbortController();
+	const substackPromise = trySubstack(url, substackAbort.signal);
+	const pagePromise = fetchRaw(url, pageAbort.signal).then(async ({ response, finalUrl }) => ({
 		html: await decodeHtml(response),
 		finalUrl,
 	}));
-	void pagePromise.catch(() => {});
 
-	const substack = await substackPromise;
-	if (substack) return substack;
+	const substack = await Promise.race([
+		substackPromise,
+		pagePromise.then(
+			({ html }) => (isClearlyNotSubstack(html) ? null : substackPromise),
+			() => substackPromise
+		),
+	]);
+	if (substack) {
+		pageAbort.abort();
+		return substack;
+	}
+	substackAbort.abort();
 
 	const { html, finalUrl } = await pagePromise;
 
