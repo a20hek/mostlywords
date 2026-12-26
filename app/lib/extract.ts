@@ -513,9 +513,7 @@ function normalizeUrl(rawUrl: string): URL {
 	return url;
 }
 
-export async function extractArticle(rawUrl: string): Promise<Article> {
-	const url = normalizeUrl(rawUrl);
-
+async function extractFrom(url: URL): Promise<Article> {
 	// Substack posts (any custom domain) expose a clean JSON API at /api/v1/posts/<slug>.
 	// Probe it in parallel with the page fetch so a miss costs no extra round
 	// trip; the page fetch's outcome only matters when the probe misses, so its
@@ -548,4 +546,51 @@ export async function extractArticle(rawUrl: string): Promise<Article> {
 	}
 
 	return parseGeneric(html, finalUrl);
+}
+
+const REUSE_MS = 5 * 60_000;
+const MAX_KEPT = 200;
+const MAX_KEPT_BYTES = 32 * 1024 * 1024;
+
+const inFlight = new Map<string, Promise<Article>>();
+const kept = new Map<string, { article: Article; bytes: number; expires: number }>();
+let keptBytes = 0;
+
+function forget(key: string): void {
+	keptBytes -= kept.get(key)?.bytes ?? 0;
+	kept.delete(key);
+}
+
+function keep(key: string, article: Article, expires: number): void {
+	forget(key);
+	const bytes = 2 * JSON.stringify(article).length;
+	if (bytes > MAX_KEPT_BYTES / 4) return;
+
+	kept.set(key, { article, bytes, expires });
+	keptBytes += bytes;
+	for (const oldest of kept.keys()) {
+		if (kept.size <= MAX_KEPT && keptBytes <= MAX_KEPT_BYTES) break;
+		forget(oldest);
+	}
+}
+
+export async function extractArticle(rawUrl: string): Promise<Article> {
+	const url = normalizeUrl(rawUrl);
+	const key = url.href;
+
+	const hit = kept.get(key);
+	if (hit && hit.expires > Date.now()) return hit.article;
+
+	let extraction = inFlight.get(key);
+	if (!extraction) {
+		const expires = Date.now() + REUSE_MS;
+		extraction = extractFrom(url)
+			.then((article) => {
+				keep(key, article, expires);
+				return article;
+			})
+			.finally(() => inFlight.delete(key));
+		inFlight.set(key, extraction);
+	}
+	return extraction;
 }
