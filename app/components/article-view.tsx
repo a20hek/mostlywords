@@ -82,7 +82,7 @@ export function ArticleView({ article }: { article: Article }) {
 
 							<div
 								className='article-body'
-								// Sanitized server-side with an explicit allowlist in lib/extract.ts.
+								// Sanitized server-side with an explicit allowlist in lib/parse.ts.
 								dangerouslySetInnerHTML={{ __html: article.bodyHtml }}
 							/>
 

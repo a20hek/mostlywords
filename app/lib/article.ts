@@ -16,6 +16,8 @@ export type Article = {
 	wordCount: number;
 };
 
+export class ExtractError extends Error {}
+
 export const SOURCE_LABELS = {
 	substack: 'Substack',
 	paulgraham: 'paulgraham.com',
