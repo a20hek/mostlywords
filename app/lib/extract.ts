@@ -257,7 +257,7 @@ function forget(key: string): void {
 function keep(key: string, article: Article, expires: number): void {
 	forget(key);
 	const bytes = 2 * JSON.stringify(article).length;
-	if (bytes > MAX_KEPT_BYTES / 4) return;
+	if (bytes > MAX_KEPT_BYTES) return;
 
 	kept.set(key, { article, bytes, expires });
 	keptBytes += bytes;
