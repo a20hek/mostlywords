@@ -253,7 +253,7 @@ body {
 }
 
 .article-body {
-	animation: rise 500ms var(--ease-out) 140ms both;
+	animation: rise 500ms var(--ease-out) 140ms backwards;
 }
 
 .colophon {
