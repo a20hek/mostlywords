@@ -1,3 +1,4 @@
+import { totalmem } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { ExtractError, type Article } from './article';
 import type { ReadablePost } from './parse';
@@ -5,8 +6,11 @@ import type { ReadablePost } from './parse';
 export type Job = { url: string } & ({ html: string } | { post: ReadablePost });
 export type Reply = { article: Article } | { message?: string };
 
-const JOB_TIMEOUT_MS = 20_000;
-const WORKER_HEAP_MB = 640;
+const JOB_TIMEOUT_MS = 45_000;
+// A 16 MB page needs about 1 GB. On smaller servers the worker gets half the
+// memory, so a page that doesn't fit fails alone instead of taking them down.
+const SERVER_MB = Math.min(totalmem(), process.constrainedMemory() || Infinity) / 1024 ** 2;
+const WORKER_HEAP_MB = Math.round(Math.min(1536, Math.max(512, SERVER_MB / 2)));
 const HUGE_PAGE_LENGTH = 1024 * 1024;
 
 let worker: Worker | undefined;
