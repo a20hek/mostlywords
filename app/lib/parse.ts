@@ -2,6 +2,7 @@ import { Readability } from '@mozilla/readability';
 import sanitizeHtml from 'sanitize-html';
 import { ExtractError, type Article } from './article';
 import { parseHtml } from './dom';
+import { largeImage, renderXArticle, type XPost } from './x-article';
 
 /**
  * Resolve an untrusted URL (remote JSON, meta tags, link elements) against a
@@ -235,6 +236,23 @@ export function parseSubstack(post: ReadablePost, url: URL): Article {
 		published: formatDisplayDate(post.post_date),
 		heroImage: safeUrl(post.cover_image, url.origin),
 		bodyHtml: cleanBodyHtml(post.body_html, url.origin),
+	});
+}
+
+export function parseXPost({ url: postUrl, author, article }: XPost, url: URL): Article {
+	if (!article) throw new ExtractError("That post isn't an article.");
+
+	return finishArticle({
+		canonicalUrl: safeUrl(postUrl, url.origin) ?? url.toString(),
+		source: 'x',
+		publication: 'X',
+		publicationLogo: faviconFor('https://x.com'),
+		author: author.name,
+		authorImage: safeUrl(author.avatar_url, url.origin),
+		title: article.title.trim() || 'Untitled',
+		published: formatDisplayDate(article.created_at),
+		heroImage: safeUrl(largeImage(article.cover_media?.media_info?.original_img_url), url.origin),
+		bodyHtml: cleanBodyHtml(renderXArticle(article), url.origin),
 	});
 }
 

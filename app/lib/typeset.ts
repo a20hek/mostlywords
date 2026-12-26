@@ -2,8 +2,9 @@ import { totalmem } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { ExtractError, type Article } from './article';
 import type { ReadablePost } from './parse';
+import type { XPost } from './x-article';
 
-export type Job = { url: string } & ({ html: string } | { post: ReadablePost });
+export type Job = { url: string } & ({ html: string } | { post: ReadablePost } | { xPost: XPost });
 export type Reply = { article: Article } | { message?: string };
 
 const JOB_TIMEOUT_MS = 45_000;

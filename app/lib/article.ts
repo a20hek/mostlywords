@@ -1,4 +1,4 @@
-export type ArticleSource = 'substack' | 'paulgraham' | 'web';
+export type ArticleSource = 'substack' | 'paulgraham' | 'x' | 'web';
 
 export type Article = {
 	canonicalUrl: string;
@@ -21,6 +21,7 @@ export class ExtractError extends Error {}
 export const SOURCE_LABELS = {
 	substack: 'Substack',
 	paulgraham: 'paulgraham.com',
+	x: 'X',
 	web: 'Web',
 } satisfies Record<ArticleSource, string>;
 

@@ -1,6 +1,7 @@
 import { ExtractError, type Article } from './article';
 import type { SubstackPost } from './parse';
 import { startWorker, typeset } from './typeset';
+import type { XPost } from './x-article';
 
 export { ExtractError };
 
@@ -180,6 +181,36 @@ async function trySubstack(url: URL, abort: AbortSignal): Promise<Article | null
 	return typeset({ post: { ...post, title, body_html }, url: url.toString() });
 }
 
+function findXPostId(url: URL): string | undefined {
+	if (!/^((www|mobile)\.)?(x|twitter)\.com$/i.test(url.hostname)) return undefined;
+	if (/^\/i\/article\//.test(url.pathname)) {
+		throw new ExtractError('Paste the link to the post that shares this article instead.');
+	}
+	return url.pathname.match(/^\/(?:i\/web|[^/]+)\/(?:status|article)\/(\d+)/)?.[1];
+}
+
+// X shows articles only to logged-in readers, and its own pages arrive empty.
+// FxTwitter is a public service that returns the same post as JSON.
+async function extractXPost(id: string, url: URL): Promise<Article> {
+	let xPost: XPost | undefined;
+	try {
+		const response = await fetch(`https://api.fxtwitter.com/status/${id}`, {
+			headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+			signal: withTimeout(new AbortController().signal),
+			cache: 'no-store',
+			redirect: 'error',
+		});
+		const body = JSON.parse(new TextDecoder().decode(await readBody(response)));
+		if (response.status !== 404 && !body.tweet) throw new Error(`FxTwitter: ${response.status}`);
+		xPost = body.tweet ?? undefined;
+	} catch {
+		throw new ExtractError("Couldn't load that post from X. Try again in a moment.");
+	}
+
+	if (!xPost) throw new ExtractError("That post doesn't exist or isn't public.");
+	return typeset({ xPost, url: url.toString() });
+}
+
 // A wrong "yes" silently costs the cleaner API copy, so any mention of Substack
 // (its pages always load assets from substackcdn.com) or a cut-short page is a "no".
 function isClearlyNotSubstack(html: string): boolean {
@@ -210,6 +241,9 @@ function normalizeUrl(rawUrl: string): URL {
 
 async function extractFrom(url: URL): Promise<Article> {
 	startWorker();
+
+	const xPostId = findXPostId(url);
+	if (xPostId) return extractXPost(xPostId, url);
 
 	// Substack posts (any custom domain) expose a clean JSON API at /api/v1/posts/<slug>.
 	// Probe it in parallel with the page fetch so a miss costs no extra round

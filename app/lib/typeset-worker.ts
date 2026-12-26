@@ -1,13 +1,15 @@
 import { parentPort } from 'node:worker_threads';
 import { ExtractError } from './article';
-import { parsePage, parseSubstack } from './parse';
+import { parsePage, parseSubstack, parseXPost } from './parse';
 import type { Job, Reply } from './typeset';
 
 parentPort?.on('message', (job: Job) => {
 	let reply: Reply;
 	try {
 		const url = new URL(job.url);
-		reply = { article: 'post' in job ? parseSubstack(job.post, url) : parsePage(job.html, url) };
+		if ('post' in job) reply = { article: parseSubstack(job.post, url) };
+		else if ('xPost' in job) reply = { article: parseXPost(job.xPost, url) };
+		else reply = { article: parsePage(job.html, url) };
 	} catch (error) {
 		reply = { message: error instanceof ExtractError ? error.message : undefined };
 	}
