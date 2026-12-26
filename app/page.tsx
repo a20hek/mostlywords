@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/">): Promis
   if (!url) return {};
   try {
     const article = await getArticle(url);
-    return { title: `${article.title} — adinkra` };
+    return { title: `${article.title} — mostlywords` };
   } catch {
     return {};
   }
@@ -58,7 +58,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     <main className={url ? "page page-article" : "page page-home"}>
       <header className="masthead">
         <h1 className="masthead-title">
-          <Link href="/">adinkra</Link>
+          <Link href="/">mostlywords</Link>
         </h1>
       </header>
 

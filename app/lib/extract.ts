@@ -7,7 +7,7 @@ export { ExtractError };
 const FETCH_TIMEOUT_MS = 25_000;
 const MAX_BODY_BYTES = 32 * 1024 * 1024;
 const USER_AGENT =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 adinkra/0.1';
+	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 mostlywords/0.1';
 
 /**
  * SSRF guard: refuse URLs that target loopback, private, link-local, or

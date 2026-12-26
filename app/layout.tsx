@@ -25,7 +25,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "adinkra",
+  title: "mostlywords",
   description:
     "Paste a Substack post, a Paul Graham essay, or any blog URL and read it reset in one clean, standard layout — no comments, no buttons, no feed.",
 };

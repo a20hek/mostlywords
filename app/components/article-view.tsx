@@ -96,7 +96,7 @@ export function ArticleView({ article }: { article: Article }) {
 								</p>
 								<p>
 									{SOURCE_LABELS[article.source]} · {article.wordCount.toLocaleString('en-US')}{' '}
-									words · set by adinkra
+									words · set by mostlywords
 								</p>
 							</footer>
 						</td>
