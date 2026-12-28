@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import Link from 'next/link';
 import { SOURCE_LABELS, readingTime, type Article } from '../lib/article';
 
 export function ArticleView({ article }: { article: Article }) {
@@ -96,7 +97,7 @@ export function ArticleView({ article }: { article: Article }) {
 								</p>
 								<p>
 									{SOURCE_LABELS[article.source]} · {article.wordCount.toLocaleString('en-US')}{' '}
-									words · set by mostlywords
+									words · set by mostlywords · <Link href='/about'>about</Link>
 								</p>
 							</footer>
 						</td>
