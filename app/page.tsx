@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { cache } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ArticleView } from "./components/article-view";
-import { Masthead } from "./components/masthead";
 import { TryLine } from "./components/try-line";
 import { UrlForm } from "./components/url-form";
 import type { Article } from "./lib/article";
@@ -56,7 +56,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
   return (
     <main className={url ? "page page-article" : "page page-home"}>
-      <Masthead />
+      <header className="masthead">
+        <h1 className="masthead-title">
+          <Link href="/">mostlywords</Link>
+        </h1>
+      </header>
 
       <UrlForm />
 
